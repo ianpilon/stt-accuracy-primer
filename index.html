@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Speech-to-text accuracy — what to expect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #FAF9F6;
+    --surface: #FFFFFF;
+    --surface-muted: #F1EFE8;
+    --ink: #1A1A19;
+    --ink-2: #5F5E5A;
+    --ink-3: #888780;
+    --border: rgba(26, 26, 25, 0.10);
+    --border-strong: rgba(26, 26, 25, 0.18);
+    --human: #1D9E75;
+    --human-soft: rgba(29, 158, 117, 0.12);
+    --stt: #D85A30;
+    --stt-soft: rgba(216, 90, 48, 0.12);
+    --warn-bg: #FAEEDA;
+    --warn-ink: #633806;
+    --radius: 8px;
+    --radius-lg: 14px;
+    --serif: 'Fraunces', Georgia, serif;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614;
+      --surface: #1F1E1C;
+      --surface-muted: #25241F;
+      --ink: #F5F4EE;
+      --ink-2: #B4B2A9;
+      --ink-3: #888780;
+      --border: rgba(245, 244, 238, 0.10);
+      --border-strong: rgba(245, 244, 238, 0.18);
+      --human: #5DCAA5;
+      --human-soft: rgba(93, 202, 165, 0.15);
+      --stt: #F0997B;
+      --stt-soft: rgba(240, 153, 123, 0.15);
+      --warn-bg: rgba(186, 117, 23, 0.18);
+      --warn-ink: #FAC775;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  .container {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+  @media (max-width: 600px) {
+    .container { padding: 0 20px; }
+  }
+
+  /* Header */
+  header {
+    padding: 80px 0 60px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 24px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(36px, 5vw, 56px);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 24px;
+    max-width: 18ch;
+  }
+  h1 em {
+    font-style: italic;
+    color: var(--ink-2);
+  }
+  .lede {
+    font-size: 19px;
+    color: var(--ink-2);
+    line-height: 1.6;
+    max-width: 60ch;
+  }
+
+  /* Sections */
+  section {
+    padding: 72px 0;
+    border-bottom: 0.5px solid var(--border);
+  }
+  section:last-of-type { border-bottom: none; }
+  .section-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 16px;
+  }
+  h2 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 32px;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    margin-bottom: 16px;
+    max-width: 22ch;
+  }
+  h3 {
+    font-family: var(--sans);
+    font-weight: 500;
+    font-size: 17px;
+    line-height: 1.4;
+    margin-bottom: 8px;
+  }
+  .section-intro {
+    color: var(--ink-2);
+    font-size: 17px;
+    max-width: 60ch;
+    margin-bottom: 40px;
+  }
+  p { margin-bottom: 16px; color: var(--ink-2); }
+  p:last-child { margin-bottom: 0; }
+  strong { font-weight: 500; color: var(--ink); }
+
+  /* Pull quote */
+  .pullquote {
+    font-family: var(--serif);
+    font-size: 26px;
+    line-height: 1.4;
+    font-style: italic;
+    color: var(--ink);
+    padding: 24px 0 24px 28px;
+    border-left: 2px solid var(--human);
+    margin: 40px 0;
+    max-width: 38ch;
+  }
+
+  /* Stat cards */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .stat {
+    background: var(--surface-muted);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+  }
+  .stat-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--ink-2);
+    margin-bottom: 8px;
+  }
+  .swatch {
+    width: 10px; height: 10px; border-radius: 2px;
+  }
+  .swatch.human { background: var(--human); }
+  .swatch.stt { background: var(--stt); }
+  .stat-value {
+    font-family: var(--serif);
+    font-size: 36px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .stat-sub {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+
+  /* Scenario picker */
+  .scenarios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 24px;
+  }
+  .scenario-btn {
+    font-family: var(--sans);
+    font-size: 13px;
+    background: transparent;
+    color: var(--ink-2);
+    border: 0.5px solid var(--border-strong);
+    border-radius: 999px;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .scenario-btn:hover {
+    background: var(--surface-muted);
+    color: var(--ink);
+  }
+  .scenario-btn.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  /* Chart */
+  .chart-wrap {
+    position: relative;
+    height: 340px;
+    width: 100%;
+    margin-bottom: 20px;
+  }
+  .legend {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--ink-2);
+    margin-bottom: 20px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .scenario-note {
+    background: var(--surface-muted);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    font-size: 15px;
+    color: var(--ink-2);
+    line-height: 1.6;
+    min-height: 80px;
+  }
+
+  /* Mockup */
+  .mockup-frame {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    margin-top: 32px;
+  }
+  .mockup-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .rec-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .rec-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--stt);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+  .hint { font-size: 12px; color: var(--ink-3); font-family: var(--mono); letter-spacing: 0.04em; }
+
+  .transcript {
+    font-family: var(--serif);
+    font-size: 21px;
+    line-height: 1.9;
+    color: var(--ink);
+    padding: 8px 0;
+    letter-spacing: -0.005em;
+  }
+  .lowconf {
+    border-radius: 3px;
+    padding: 2px 5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    position: relative;
+  }
+  .lowconf.high { background: rgba(216, 90, 48, 0.32); }
+  .lowconf.med  { background: rgba(216, 90, 48, 0.18); }
+  .lowconf.low  { background: rgba(216, 90, 48, 0.08); }
+  .lowconf:hover { background: rgba(216, 90, 48, 0.5); }
+  .lowconf.active { background: var(--stt); color: white; }
+  .lowconf.corrected {
+    background: var(--human-soft);
+    color: var(--ink);
+  }
+
+  .conf-legend {
+    display: flex;
+    gap: 18px;
+    justify-content: center;
+    margin: 20px 0;
+    font-size: 12px;
+    color: var(--ink-3);
+    font-family: var(--mono);
+    letter-spacing: 0.04em;
+  }
+  .conf-legend span {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .conf-swatch {
+    display: inline-block;
+    width: 16px; height: 8px;
+    border-radius: 2px;
+  }
+  .conf-swatch.high { background: rgba(216, 90, 48, 0.32); }
+  .conf-swatch.med  { background: rgba(216, 90, 48, 0.18); }
+  .conf-swatch.low  { background: rgba(216, 90, 48, 0.08); }
+
+  .popover {
+    display: none;
+    margin-top: 16px;
+    background: var(--surface-muted);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    border: 0.5px solid var(--border);
+  }
+  .popover.visible { display: block; }
+  .popover-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 10px;
+  }
+  .alt-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .alt-chip {
+    font-family: var(--sans);
+    font-size: 14px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 0.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .alt-chip:hover {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+  .custom-row {
+    display: flex;
+    gap: 8px;
+  }
+  .custom-row input {
+    flex: 1;
+    font-family: var(--sans);
+    font-size: 14px;
+    padding: 8px 12px;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    outline: none;
+  }
+  .custom-row input:focus { border-color: var(--ink); }
+  .custom-row button {
+    font-family: var(--sans);
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--bg);
+    border: none;
+    cursor: pointer;
+  }
+
+  .warn {
+    margin-top: 20px;
+    background: var(--warn-bg);
+    color: var(--warn-ink);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    font-size: 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    line-height: 1.5;
+  }
+  .warn-icon {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  /* Principles */
+  .principles {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 28px;
+    margin-top: 40px;
+  }
+  @media (max-width: 700px) {
+    .principles { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+  }
+  .principle {
+    padding-top: 24px;
+    border-top: 0.5px solid var(--border);
+  }
+  .principle-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-bottom: 8px;
+    letter-spacing: 0.1em;
+  }
+  .principle p {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* Footer */
+  footer {
+    padding: 48px 0 64px;
+    color: var(--ink-3);
+    font-size: 13px;
+    text-align: center;
+  }
+  footer p { color: var(--ink-3); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <div class="eyebrow">Voice transcription — accuracy primer</div>
+    <h1>Nobody hears <em>every word.</em></h1>
+    <p class="lede">Speech-to-text isn't perfect. Neither are humans. The question worth asking isn't whether transcription will have errors — it's how the product handles them when they happen.</p>
+  </div>
+</header>
+
+<section id="baseline">
+  <div class="container">
+    <div class="section-label">01 — The baseline</div>
+    <h2>Even a careful human listener misses words.</h2>
+    <p class="section-intro">Academic research on human transcribers tested under ideal conditions — clean audio, familiar accents, controlled environments — puts their word error rate at 3–6%. That's the ceiling for any listener, human or machine.</p>
+
+    <div class="pullquote">
+      "Roughly 1 word in 20 goes wrong, even when a trained human is listening on purpose."
+    </div>
+
+    <p>The implication is straightforward. If we measure speech-to-text against a fantasy of perfect transcription, every system fails. If we measure it against what a human in the same conditions would do, the picture is much more reasonable — and the design problem becomes clear.</p>
+  </div>
+</section>
+
+<section id="comparison">
+  <div class="container">
+    <div class="section-label">02 — The comparison</div>
+    <h2>How accuracy changes with conditions.</h2>
+    <p class="section-intro">Both humans and STT degrade as conditions get harder. The gap between them widens in noise and narrows on isolated words — exactly where you'd expect, once you see why.</p>
+
+    <div class="scenarios" id="scenarios"></div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label"><span class="swatch human"></span>Human listener</div>
+        <div class="stat-value" id="human-val">3<span style="font-size:24px">%</span></div>
+        <div class="stat-sub" id="human-words">~1 in 33 words</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label"><span class="swatch stt"></span>Speech-to-text</div>
+        <div class="stat-value" id="stt-val">5<span style="font-size:24px">%</span></div>
+        <div class="stat-sub" id="stt-words">~1 in 20 words</div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="werChart" role="img" aria-label="Bar chart comparing human and STT word error rate across listening scenarios."></canvas>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><span class="swatch human"></span>Human listener</div>
+      <div class="legend-item"><span class="swatch stt"></span>Speech-to-text</div>
+    </div>
+
+    <div class="scenario-note" id="scenario-note"></div>
+  </div>
+</section>
+
+<section id="design">
+  <div class="container">
+    <div class="section-label">03 — The design response</div>
+    <h2>Make uncertainty visible. Make corrections cheap.</h2>
+    <p class="section-intro">Users tolerate errors when they can see them coming and fix them in one tap. They lose trust when the system silently commits to a wrong guess. Every pattern below follows from that.</p>
+
+    <div class="mockup-frame">
+      <div class="mockup-header">
+        <div class="rec-status"><span class="rec-dot"></span>Recording · 0:42</div>
+        <div class="hint">Tap a highlighted word to edit</div>
+      </div>
+
+      <div class="transcript" id="transcript">
+        <span>Please schedule the meeting with </span><span class="lowconf med" data-alts="Aaron|Erin|Aron">Aaron</span><span> for </span><span class="lowconf high" data-alts="fifteen|fifty">fifteen</span><span> minutes on Thursday at three. The </span><span class="lowconf low" data-alts="ship|chip|shop">ship</span><span> date is confirmed for next Friday.</span>
+      </div>
+
+      <div class="conf-legend">
+        <span><span class="conf-swatch high"></span>High uncertainty</span>
+        <span><span class="conf-swatch med"></span>Medium</span>
+        <span><span class="conf-swatch low"></span>Low</span>
+      </div>
+
+      <div class="popover" id="popover">
+        <div class="popover-label">Did you mean…</div>
+        <div class="alt-chips" id="alts"></div>
+        <div class="custom-row">
+          <input id="custom-edit" type="text" placeholder="Or type the correct word" />
+          <button id="apply-edit">Apply</button>
+        </div>
+      </div>
+
+      <div class="warn">
+        <svg class="warn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        </svg>
+        <span>This transcript contains a name and a number. Please review before saving.</span>
+      </div>
+    </div>
+
+    <div class="principles">
+      <div class="principle">
+        <div class="principle-num">→ 01</div>
+        <h3>Show confidence, don't hide it.</h3>
+        <p>Most STT engines return per-word confidence scores. Surface them with subtle highlighting so users know where to look — three tiers is the right granularity.</p>
+      </div>
+      <div class="principle">
+        <div class="principle-num">→ 02</div>
+        <h3>Offer alternatives, not a blank field.</h3>
+        <p>STT engines return an N-best list of guesses. Showing "Aaron / Erin / Aron" makes most corrections a single tap, and quietly tells the user the system is listening carefully.</p>
+      </div>
+      <div class="principle">
+        <div class="principle-num">→ 03</div>
+        <h3>Never auto-commit critical data.</h3>
+        <p>Detect names, numbers, dates, addresses — force a review step before they leave the screen. One extra tap is trivial. A silent error in a CRM is a support ticket.</p>
+      </div>
+      <div class="principle">
+        <div class="principle-num">→ 04</div>
+        <h3>Get smarter as you're used.</h3>
+        <p>Per-account vocabulary boosting can drop proper-noun errors by 30–50%. Feed user corrections back into it — accuracy compounds with usage instead of staying flat.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="closing">
+  <div class="container">
+    <div class="section-label">04 — The framing</div>
+    <h2>We're not selling perfect transcription. We're selling a system that's honest about uncertainty.</h2>
+    <p>The product story isn't "STT is solved." It's: the system shows you what it heard, flags what it's unsure about, makes corrections frictionless, and gets sharper the more it's used. That's the same expectation any of us would have of a good human assistant — and it's a much more durable promise than one we'd have to walk back the first time someone says "bat" and sees "back" on screen.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <p>Figures are representative ranges drawn from published research on human and machine transcription. Actual performance varies by STT provider, language, and audio pipeline.</p>
+  </div>
+</footer>
+
+<script>
+// ============ SCENARIOS DATA ============
+const scenarios = [
+  { key: 'clean',    label: 'Clean speech',      human: 3,  stt: 5,  note: 'Studio-quality audio, quiet room, familiar accent. The best case. Even here, humans miss roughly 1 word in 33 — STT is in the same ballpark.' },
+  { key: 'phone',    label: 'Phone call',        human: 5,  stt: 8,  note: 'Casual conversational speech over a phone. Benchmark studies put humans at 5–6% on this kind of audio. STT runs slightly behind.' },
+  { key: 'accent',   label: 'Unfamiliar accent', human: 8,  stt: 14, note: 'A speaker with an accent the listener (or model) wasn\'t well-trained on. Both degrade — STT degrades faster, especially for accents underrepresented in training data.' },
+  { key: 'noise',    label: 'Background noise',  human: 12, stt: 22, note: 'Moderate background noise — open office, café. Humans use selective attention to lock onto a voice. STT processes everything at once and confuses more.' },
+  { key: 'isolated', label: 'Isolated words',    human: 15, stt: 18, note: 'Single words with no context — the "bat" vs "back" case. Both humans and STT lose their language-model crutch and rely on raw acoustics. The gap narrows sharply here.' },
+  { key: 'loud',     label: 'Loud / crosstalk',  human: 22, stt: 55, note: 'Loud restaurant, multiple overlapping speakers. Humans hold up via selective attention and lip-reading cues. STT collapses — this is where the gap is widest.' }
+];
+
+// ============ SCENARIO PICKER ============
+const picker = document.getElementById('scenarios');
+scenarios.forEach((s, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'scenario-btn' + (i === 0 ? ' active' : '');
+  btn.textContent = s.label;
+  btn.addEventListener('click', () => select(i));
+  picker.appendChild(btn);
+});
+
+// ============ CHART ============
+const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const humanColor = isDark ? '#5DCAA5' : '#1D9E75';
+const sttColor = isDark ? '#F0997B' : '#D85A30';
+const gridColor = isDark ? 'rgba(245,244,238,0.08)' : 'rgba(26,26,25,0.08)';
+const tickColor = isDark ? '#B4B2A9' : '#5F5E5A';
+
+function barColors(active, base, highlight) {
+  return scenarios.map((_, i) => i === active ? highlight : base);
+}
+
+const ctx = document.getElementById('werChart');
+const chart = new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: scenarios.map(s => s.label),
+    datasets: [
+      {
+        label: 'Human',
+        data: scenarios.map(s => s.human),
+        backgroundColor: barColors(0, humanColor + '66', humanColor),
+        borderWidth: 0,
+        borderRadius: 3
+      },
+      {
+        label: 'STT',
+        data: scenarios.map(s => s.stt),
+        backgroundColor: barColors(0, sttColor + '66', sttColor),
+        borderWidth: 0,
+        borderRadius: 3
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 350, easing: 'easeOutQuart' },
+    onClick: (evt, items) => { if (items.length) select(items[0].index); },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: isDark ? '#25241F' : '#1A1A19',
+        titleFont: { family: 'Inter', size: 13 },
+        bodyFont: { family: 'Inter', size: 13 },
+        padding: 12,
+        callbacks: { label: (c) => c.dataset.label + ': ' + Math.round(c.parsed.y) + '%' }
+      }
+    },
+    scales: {
+      x: {
+        ticks: { font: { family: 'Inter', size: 12 }, color: tickColor, autoSkip: false, maxRotation: 25 },
+        grid: { display: false },
+        border: { color: gridColor }
+      },
+      y: {
+        min: 0, max: 65,
+        ticks: {
+          stepSize: 15,
+          font: { family: 'Inter', size: 12 },
+          color: tickColor,
+          callback: (v) => v + '%'
+        },
+        grid: { color: gridColor, drawTicks: false },
+        border: { display: false }
+      }
+    }
+  }
+});
+
+function wordsRatio(pct) {
+  if (pct <= 0) return '0 errors';
+  return '~1 in ' + Math.round(100 / pct) + ' words';
+}
+
+function select(i) {
+  const s = scenarios[i];
+  document.getElementById('human-val').innerHTML = s.human + '<span style="font-size:24px">%</span>';
+  document.getElementById('stt-val').innerHTML = s.stt + '<span style="font-size:24px">%</span>';
+  document.getElementById('human-words').textContent = wordsRatio(s.human);
+  document.getElementById('stt-words').textContent = wordsRatio(s.stt);
+  document.getElementById('scenario-note').textContent = s.note;
+
+  chart.data.datasets[0].backgroundColor = barColors(i, humanColor + '66', humanColor);
+  chart.data.datasets[1].backgroundColor = barColors(i, sttColor + '66', sttColor);
+  chart.update('none');
+
+  [...picker.children].forEach((b, j) => b.classList.toggle('active', j === i));
+}
+
+select(0);
+
+// ============ TRANSCRIPT INTERACTION ============
+const popover = document.getElementById('popover');
+const altsHost = document.getElementById('alts');
+const customInput = document.getElementById('custom-edit');
+const applyBtn = document.getElementById('apply-edit');
+let activeWord = null;
+
+document.querySelectorAll('.lowconf').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.lowconf').forEach(w => w.classList.remove('active'));
+    el.classList.add('active');
+    activeWord = el;
+    const alts = el.dataset.alts.split('|');
+    altsHost.innerHTML = '';
+    alts.forEach(a => {
+      const chip = document.createElement('button');
+      chip.className = 'alt-chip';
+      chip.textContent = a;
+      chip.addEventListener('click', () => applyWord(a));
+      altsHost.appendChild(chip);
+    });
+    customInput.value = '';
+    popover.classList.add('visible');
+    popover.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+});
+
+function applyWord(text) {
+  if (!activeWord) return;
+  activeWord.textContent = text;
+  activeWord.classList.remove('high', 'med', 'low', 'active');
+  activeWord.classList.add('corrected');
+  popover.classList.remove('visible');
+  activeWord = null;
+}
+
+applyBtn.addEventListener('click', () => {
+  if (customInput.value.trim()) applyWord(customInput.value.trim());
+});
+customInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && customInput.value.trim()) applyWord(customInput.value.trim());
+});
+</script>
+</body>
+</html>
